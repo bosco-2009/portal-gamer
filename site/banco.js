@@ -21,11 +21,11 @@
 const URL_JOGO_AVIAO = "dogfight-online.html";
 
 const LISTA_DE_USUARIOS = [
-    { usuario: "admin", senha: "1234", nick: "Mestre Supremo", classe: "Desenvolvedor", cor: "#ff007f", gameUrl: URL_JOGO_AVIAO },
-    { usuario: "lucas", senha: "michigan", nick: "Specter_BR", classe: "Guerreiro", cor: "#00f0ff", gameUrl: URL_JOGO_AVIAO },
-    { usuario: "jogador2", senha: "senhaJogador2", nick: "ShadowHunter", classe: "Arqueiro", cor: "#ba55d3", gameUrl: URL_JOGO_AVIAO },
-    { usuario: "cyber_ninja", senha: "998877", nick: "Neon_Shinobi", classe: "Assassino", cor: "#32cd32", gameUrl: URL_JOGO_AVIAO },
-    { usuario: "mestre_dos_games", senha: "games2026", nick: "Player_X", classe: "Mago", cor: "#ffaa00", gameUrl: URL_JOGO_AVIAO },
+    { usuario: "admin", senha: "1234", nick: "tetako_no_furo", classe: "Desenvolvedor", cor: "#ff007f", gameUrl: URL_JOGO_AVIAO },
+    { usuario: "lucas", senha: "michigan", nick: "Michigan_aa", classe: "Guerreiro", cor: "#00f0ff", gameUrl: URL_JOGO_AVIAO },
+    { usuario: "gabriel", senha: "lesbica", nick: "Lesbica", classe: "Arqueiro", cor: "#ba55d3", gameUrl: URL_JOGO_AVIAO },
+    { usuario: "danilo", senha: "20comer", nick: "20_comer_dnv", classe: "Assassino", cor: "#32cd32", gameUrl: URL_JOGO_AVIAO },
+    { usuario: "jose", senha: "mickey", nick: "Mickey", classe: "Mago", cor: "#ffaa00", gameUrl: URL_JOGO_AVIAO },
     { usuario: "player_one", senha: "password1", nick: "Anom_Player", classe: "Suporte", cor: "#ffffff", gameUrl: URL_JOGO_AVIAO },
     { usuario: "valkyrie", senha: "vlk4321", nick: "Brunhilde_Gamer", classe: "Paladina", cor: "#ff4500", gameUrl: URL_JOGO_AVIAO }
 ];
