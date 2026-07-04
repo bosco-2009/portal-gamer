@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Dogfight Online</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0a0a1a; color: #fff; font-family: 'Courier New', monospace; overflow: hidden; user-select: none; }
+  canvas { display: block; }
+
+  #connectScreen {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    background: linear-gradient(135deg, #0a0a2e 0%, #0d1b4b 50%, #0a0a1a 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    z-index: 100;
+  }
+  #connectScreen h1 {
+    font-size: 32px; font-weight: 900; letter-spacing: 6px; text-transform: uppercase;
+    color: #00d4ff; text-shadow: 0 0 20px #00d4ff88; margin-bottom: 4px;
+  }
+  .subtitle { color: #88aacc; font-size: 12px; letter-spacing: 2px; margin-bottom: 8px; text-align: center; max-width: 420px; }
+  .connect-box {
+    display: flex; flex-direction: column; gap: 10px; width: 340px;
+    background: rgba(0,0,0,0.4); padding: 20px; border-radius: 10px; border: 1px solid rgba(0,212,255,0.3);
+  }
+  .connect-box label { font-size: 11px; letter-spacing: 1px; color: #66fcf1; text-transform: uppercase; }
+  .connect-box input {
+    background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.2); color: #fff;
+    border-radius: 6px; padding: 8px 10px; font-family: 'Courier New', monospace; font-size: 13px; outline: none;
+  }
+  .connect-box input:focus { border-color: #00d4ff; }
+  #btnConectar {
+    background: #00d4ff22; border: 2px solid #00d4ff; color: #00d4ff;
+    font-family: 'Courier New', monospace; font-size: 14px; font-weight: 700;
+    letter-spacing: 3px; padding: 10px 20px; border-radius: 8px; cursor: pointer;
+    text-transform: uppercase; transition: all 0.2s; margin-top: 4px;
+  }
+  #btnConectar:hover { background: #00d4ff33; box-shadow: 0 0 20px #00d4ff66; }
+  #statusConexao { font-size: 12px; min-height: 16px; text-align: center; }
+  .status-erro { color: #ff6666; }
+  .status-ok { color: #66ff99; }
+
+  #hud { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: none; pointer-events: none; }
+  #minhaVida {
+    position: absolute; top: 10px; left: 10px; font-size: 13px; font-weight: 700;
+    background: rgba(0,0,0,0.5); padding: 6px 12px; border-radius: 6px;
+  }
+  #controlesHint {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    font-size: 11px; opacity: 0.7; background: rgba(0,0,0,0.4); padding: 4px 10px; border-radius: 4px;
+  }
+
+  #scoreboard {
+    position: absolute; right: 0; top: 0; bottom: 0; width: 190px;
+    background: rgba(0,0,0,0.75); border-left: 1px solid rgba(255,255,255,0.1); padding: 10px; display: none;
+  }
+  #scoreboard h2 { font-size: 11px; letter-spacing: 3px; color: #aaa; margin-bottom: 10px; border-bottom: 1px solid #333; padding-bottom: 6px; }
+  .score-row { display: flex; flex-direction: column; margin-bottom: 8px; padding: 6px 8px; border-radius: 6px; background: rgba(255,255,255,0.04); }
+  .score-name { font-size: 11px; font-weight: 700; }
+  .score-stats { font-size: 10px; color: #888; margin-top: 2px; display: flex; justify-content: space-between; }
+
+  #killFeed { position: absolute; left: 10px; bottom: 20px; display: flex; flex-direction: column-reverse; gap: 4px; pointer-events: none; }
+  .kill-msg { font-size: 11px; padding: 3px 8px; background: rgba(0,0,0,0.6); border-radius: 4px; animation: fadeout 3s forwards; }
+  @keyframes fadeout { 0%{opacity:1} 70%{opacity:1} 100%{opacity:0} }
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<div id="connectScreen">
+  <h1>✈ DOGFIGHT ONLINE</h1>
+  <div class="subtitle">Cada jogador entra do seu próprio computador. Use as SETAS para mover e ESPAÇO para atirar.</div>
+  <div class="connect-box">
+    <label for="servidorInput">Endereço do Servidor</label>
+    <input id="servidorInput" type="text" placeholder="wss://seu-servidor.exemplo.com">
+    <label for="nomeInput">Seu Nome de Piloto</label>
+    <input id="nomeInput" type="text" placeholder="Piloto">
+    <label for="corInput">Cor do Avião</label>
+    <input id="corInput" type="color" value="#44aaff">
+    <button id="btnConectar">▶ Entrar na Batalha</button>
+    <div id="statusConexao"></div>
+  </div>
+</div>
+
+<div id="hud">
+  <div id="minhaVida"></div>
+  <div id="controlesHint">SETAS: mover / girar &nbsp;|&nbsp; ESPAÇO: atirar</div>
+</div>
+
+<div id="scoreboard">
+  <h2>PLACAR</h2>
+  <div id="scoreRows"></div>
+</div>
+
+<div id="killFeed"></div>
+
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H;
+function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+resize();
+window.addEventListener('resize', resize);
+
+const LIVES = 3;
+const DAMAGE_TO_DIE = 30;
+
+let ws = null;
+let myId = null;
+let me = null; // meu avião local
+let remotePlayers = {}; // id -> dados dos outros
+let bullets = [];
+let particles = [];
+let stars = [];
+let clouds = [];
+let keys = {};
+let frameCount = 0;
+let gameRunning = false;
+let stateSendCounter = 0;
+
+for (let i = 0; i < 200; i++) stars.push({ x: Math.random()*4000, y: Math.random()*3000, r: Math.random()*1.5+0.3, sp: Math.random()*0.3+0.1 });
+for (let i = 0; i < 12; i++) clouds.push({ x: Math.random()*4000, y: Math.random()*2000+100, w: Math.random()*200+80, h: Math.random()*50+20, sp: Math.random()*0.3+0.05 });
+
+// Preenche automaticamente nome/cor se o jogo foi aberto a partir do painel (via ?nick=...&cor=...)
+(function preencherDoPainel() {
+  const params = new URLSearchParams(window.location.search);
+  const nick = params.get('nick');
+  const cor = params.get('cor');
+  const servidor = params.get('servidor');
+  if (nick) document.getElementById('nomeInput').value = nick;
+  if (cor) document.getElementById('corInput').value = cor;
+  if (servidor) document.getElementById('servidorInput').value = servidor;
+})();
+
+document.getElementById('btnConectar').addEventListener('click', conectar);
+
+function conectar() {
+  const endereco = document.getElementById('servidorInput').value.trim();
+  const nome = document.getElementById('nomeInput').value.trim() || 'Piloto';
+  const cor = document.getElementById('corInput').value;
+  const status = document.getElementById('statusConexao');
+
+  if (!endereco) {
+    status.textContent = 'Digite o endereço do servidor.';
+    status.className = 'status-erro';
+    return;
+  }
+
+  status.textContent = 'Conectando...';
+  status.className = '';
+
+  try {
+    ws = new WebSocket(endereco);
+  } catch (e) {
+    status.textContent = 'Endereço inválido.';
+    status.className = 'status-erro';
+    return;
+  }
+
+  ws.onopen = () => {
+    status.textContent = 'Conectado! Entrando na batalha...';
+    status.className = 'status-ok';
+    const spawn = posicaoAleatoriaDeSpawn();
+    ws.send(JSON.stringify({ type: 'join', name: nome, color: cor, x: spawn.x, y: spawn.y }));
+  };
+
+  ws.onerror = () => {
+    status.textContent = 'Não foi possível conectar ao servidor.';
+    status.className = 'status-erro';
+  };
+
+  ws.onclose = () => {
+    if (gameRunning) {
+      status.textContent = 'Conexão perdida com o servidor.';
+      status.className = 'status-erro';
+      voltarParaConexao();
+    }
+  };
+
+  ws.onmessage = (event) => {
+    let data;
+    try { data = JSON.parse(event.data); } catch (e) { return; }
+    tratarMensagem(data);
+  };
+}
+
+function posicaoAleatoriaDeSpawn() {
+  return { x: Math.random() * (W - 200) + 100, y: Math.random() * (H - 200) + 100 };
+}
+
+function tratarMensagem(data) {
+  switch (data.type) {
+    case 'init': {
+      myId = data.id;
+      me = criarAviao(data.players[myId]);
+      remotePlayers = {};
+      Object.keys(data.players).forEach((idStr) => {
+        const id = Number(idStr);
+        if (id !== myId) remotePlayers[id] = criarAviao(data.players[id]);
+      });
+      iniciarJogo();
+      break;
+    }
+    case 'playerJoined': {
+      if (data.id !== myId) remotePlayers[data.id] = criarAviao(data.player);
+      break;
+    }
+    case 'playerLeft': {
+      delete remotePlayers[data.id];
+      break;
+    }
+    case 'state': {
+      const p = remotePlayers[data.id];
+      if (p) Object.assign(p, data.state);
+      break;
+    }
+    case 'bullet': {
+      if (data.id !== myId) {
+        bullets.push({ x: data.bullet.x, y: data.bullet.y, vx: data.bullet.vx, vy: data.bullet.vy, color: data.bullet.color, ownerId: data.id, life: 80, r: 3 });
+      }
+      break;
+    }
+    case 'hit': {
+      if (data.targetId === myId || remotePlayers[data.targetId]) {
+        spawnParticles(data.x, data.y, '#ffffff', 6);
+      }
+      break;
+    }
+    case 'death': {
+      const alvoNome = data.targetId === myId ? (me ? me.name : 'Você') : (remotePlayers[data.targetId] ? remotePlayers[data.targetId].name : '???');
+      const matadorNome = data.killerId === myId ? (me ? me.name : 'Você') : (remotePlayers[data.killerId] ? remotePlayers[data.killerId].name : '???');
+      const corMatador = data.killerId === myId ? (me ? me.color : '#fff') : (remotePlayers[data.killerId] ? remotePlayers[data.killerId].color : '#fff');
+      addKillMsg(matadorNome + ' derrubou ' + alvoNome, corMatador);
+
+      if (data.targetId === myId) {
+        me.alive = false; me.lives = data.lives; me.respawnTimer = 120;
+      } else if (remotePlayers[data.targetId]) {
+        remotePlayers[data.targetId].alive = false;
+        remotePlayers[data.targetId].lives = data.lives;
+      }
+      if (data.killerId === myId) me.kills = data.killerKills;
+      else if (remotePlayers[data.killerId]) remotePlayers[data.killerId].kills = data.killerKills;
+      break;
+    }
+    case 'respawn': {
+      if (remotePlayers[data.id]) {
+        remotePlayers[data.id].alive = true;
+        remotePlayers[data.id].damage = 0;
+        remotePlayers[data.id].x = data.x;
+        remotePlayers[data.id].y = data.y;
+      }
+      break;
+    }
+  }
+}
+
+function criarAviao(dados) {
+  return {
+    name: dados.name, color: dados.color,
+    x: dados.x, y: dados.y, vx: 0, vy: 0, angle: dados.angle || Math.PI,
+    speed: 3.5, rotSpeed: 0.06, maxSpeed: 5,
+    lives: dados.lives != null ? dados.lives : LIVES,
+    alive: dados.alive != null ? dados.alive : true,
+    kills: dados.kills || 0, deaths: dados.deaths || 0, damage: dados.damage || 0,
+    shootCooldown: 0, respawnTimer: 0, invuln: 100, trail: [], hitFlash: 0
+  };
+}
+
+function iniciarJogo() {
+  document.getElementById('connectScreen').style.display = 'none';
+  document.getElementById('hud').style.display = 'block';
+  document.getElementById('scoreboard').style.display = 'block';
+  gameRunning = true;
+  loop();
+}
+
+function voltarParaConexao() {
+  gameRunning = false;
+  document.getElementById('connectScreen').style.display = 'flex';
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('scoreboard').style.display = 'none';
+  remotePlayers = {}; bullets = []; particles = []; me = null;
+}
+
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  keys[k] = true;
+  if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
+});
+window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+
+function spawnParticles(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const spd = Math.random() * 4 + 1;
+    particles.push({ x, y, vx: Math.cos(a)*spd, vy: Math.sin(a)*spd, life: 60, maxLife: 60, color, r: Math.random()*4+1 });
+  }
+}
+
+function addKillMsg(msg, color) {
+  const kf = document.getElementById('killFeed');
+  const el = document.createElement('div');
+  el.className = 'kill-msg';
+  el.style.color = color;
+  el.style.textShadow = '0 0 5px ' + color;
+  el.textContent = msg;
+  kf.appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+function loop() {
+  if (!gameRunning) return;
+  frameCount++;
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function update() {
+  if (me) {
+    if (!me.alive) {
+      if (me.respawnTimer > 0) {
+        me.respawnTimer--;
+        if (me.respawnTimer === 0 && me.lives > 0) {
+          const spawn = posicaoAleatoriaDeSpawn();
+          me.alive = true; me.x = spawn.x; me.y = spawn.y; me.vx = 0; me.vy = 0; me.invuln = 150; me.damage = 0;
+          ws.send(JSON.stringify({ type: 'respawn', x: me.x, y: me.y }));
+          spawnParticles(me.x, me.y, me.color, 8);
+        }
+      }
+    } else {
+      let thrusting = false;
+      if (keys['arrowup']) { me.vx += Math.cos(me.angle)*0.35; me.vy += Math.sin(me.angle)*0.35; thrusting = true; }
+      if (keys['arrowleft']) me.angle -= me.rotSpeed;
+      if (keys['arrowright']) me.angle += me.rotSpeed;
+
+      const spd = Math.sqrt(me.vx*me.vx + me.vy*me.vy);
+      if (spd > me.maxSpeed) { me.vx = (me.vx/spd)*me.maxSpeed; me.vy = (me.vy/spd)*me.maxSpeed; }
+      me.vx *= 0.97; me.vy *= 0.97;
+      me.x += me.vx; me.y += me.vy;
+
+      if (me.x < -30) me.x = W+30; if (me.x > W+30) me.x = -30;
+      if (me.y < -30) me.y = H+30; if (me.y > H+30) me.y = -30;
+
+      me.trail.push({ x: me.x, y: me.y });
+      if (me.trail.length > 20) me.trail.shift();
+
+      if (thrusting && frameCount % 3 === 0) {
+        const bx = me.x - Math.cos(me.angle)*18, by = me.y - Math.sin(me.angle)*18;
+        particles.push({ x: bx, y: by, vx: (Math.random()-0.5)*1.5-Math.cos(me.angle)*2, vy: (Math.random()-0.5)*1.5-Math.sin(me.angle)*2, life: 20, maxLife: 20, color: me.color, r: 3 });
+      }
+
+      if (me.shootCooldown > 0) me.shootCooldown--;
+      if (keys[' '] && me.shootCooldown === 0) {
+        const bullet = {
+          x: me.x + Math.cos(me.angle)*20, y: me.y + Math.sin(me.angle)*20,
+          vx: me.vx + Math.cos(me.angle)*9, vy: me.vy + Math.sin(me.angle)*9,
+          color: me.color
+        };
+        bullets.push({ ...bullet, ownerId: myId, life: 80, r: 3 });
+        ws.send(JSON.stringify({ type: 'bullet', bullet }));
+        me.shootCooldown = 18;
+        spawnParticles(me.x + Math.cos(me.angle)*22, me.y + Math.sin(me.angle)*22, me.color, 3);
+      }
+
+      if (me.invuln > 0) me.invuln--;
+    }
+    if (me.hitFlash > 0) me.hitFlash--;
+
+    // Manda meu estado pro servidor umas 20x/seg (a cada 3 frames)
+    stateSendCounter++;
+    if (stateSendCounter >= 3 && ws && ws.readyState === WebSocket.OPEN) {
+      stateSendCounter = 0;
+      ws.send(JSON.stringify({
+        type: 'state',
+        state: { x: me.x, y: me.y, angle: me.angle, alive: me.alive, lives: me.lives, kills: me.kills, deaths: me.deaths, damage: me.damage, color: me.color, name: me.name }
+      }));
+    }
+  }
+
+  // Rastros dos outros jogadores (aproximação visual simples)
+  Object.values(remotePlayers).forEach((p) => {
+    if (p.alive) {
+      p.trail = p.trail || [];
+      p.trail.push({ x: p.x, y: p.y });
+      if (p.trail.length > 20) p.trail.shift();
+    }
+  });
+
+  bullets = bullets.filter((b) => b.life > 0);
+  bullets.forEach((b) => {
+    b.x += b.vx; b.y += b.vy; b.life--;
+    if (b.x < 0 || b.x > W || b.y < 0 || b.y > H) b.life = 0;
+
+    // Só checo colisão da MINHA nave (cada cliente é responsável por detectar quando é atingido)
+    if (me && me.alive && me.invuln <= 0 && b.ownerId !== myId) {
+      const dx = me.x - b.x, dy = me.y - b.y;
+      if (dx*dx + dy*dy < 22*22) {
+        b.life = 0;
+        me.hitFlash = 12;
+        me.damage += 10;
+        spawnParticles(b.x, b.y, b.color, 6);
+        ws.send(JSON.stringify({ type: 'hit', shooterId: b.ownerId, x: b.x, y: b.y }));
+
+        if (me.damage >= DAMAGE_TO_DIE) {
+          me.lives--; me.alive = false; me.deaths++;
+          spawnParticles(me.x, me.y, me.color, 30);
+          ws.send(JSON.stringify({ type: 'death', killerId: b.ownerId, lives: me.lives, deaths: me.deaths, killerKills: (remotePlayers[b.ownerId] ? remotePlayers[b.ownerId].kills + 1 : 1) }));
+        }
+      }
+    }
+  });
+
+  particles = particles.filter((p) => p.life > 0);
+  particles.forEach((p) => { p.x += p.vx; p.y += p.vy; p.life--; });
+
+  atualizarHUD();
+}
+
+function drawPlane(ctx, p, scale = 1) {
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.angle + Math.PI/2);
+  ctx.scale(scale, scale);
+  if (p.hitFlash > 0) ctx.globalAlpha = 0.6 + 0.4*Math.sin(p.hitFlash*0.8);
+  if (p.invuln > 0 && Math.floor(p.invuln/4)%2===0) { ctx.restore(); return; }
+
+  ctx.shadowBlur = 12; ctx.shadowColor = p.color;
+  ctx.beginPath(); ctx.moveTo(0,-18); ctx.lineTo(6,4); ctx.lineTo(4,8); ctx.lineTo(-4,8); ctx.lineTo(-6,4); ctx.closePath();
+  ctx.fillStyle = p.color; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.stroke();
+
+  ctx.beginPath(); ctx.moveTo(-6,2); ctx.lineTo(-18,10); ctx.lineTo(-14,14); ctx.lineTo(-4,8); ctx.closePath();
+  ctx.fillStyle = p.color; ctx.fill(); ctx.stroke();
+
+  ctx.beginPath(); ctx.moveTo(6,2); ctx.lineTo(18,10); ctx.lineTo(14,14); ctx.lineTo(4,8); ctx.closePath();
+  ctx.fillStyle = p.color; ctx.fill(); ctx.stroke();
+
+  ctx.beginPath(); ctx.ellipse(0,-8,3,5,0,0,Math.PI*2);
+  ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fill();
+  ctx.restore();
+}
+
+function drawTrail(ctx, p) {
+  if (!p.trail || p.trail.length < 2) return;
+  ctx.save();
+  for (let i = 1; i < p.trail.length; i++) {
+    const t = p.trail[i];
+    const alpha = (i/p.trail.length)*0.4;
+    ctx.beginPath(); ctx.arc(t.x, t.y, 2*(i/p.trail.length), 0, Math.PI*2);
+    ctx.fillStyle = p.color + Math.floor(alpha*255).toString(16).padStart(2,'0');
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function draw() {
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = '#0a0a2e'; ctx.fillRect(0,0,W,H);
+
+  stars.forEach((s) => {
+    const x = (s.x + frameCount*s.sp) % W;
+    ctx.beginPath(); ctx.arc(x, s.y%H, s.r, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fill();
+  });
+  clouds.forEach((c) => {
+    const x = (c.x + frameCount*c.sp) % (W+c.w) - c.w/2;
+    ctx.save(); ctx.globalAlpha = 0.08; ctx.fillStyle = '#aaccff';
+    ctx.beginPath(); ctx.ellipse(x, c.y, c.w, c.h, 0, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  });
+
+  if (me && me.alive) drawTrail(ctx, me);
+  Object.values(remotePlayers).forEach((p) => { if (p.alive) drawTrail(ctx, p); });
+
+  particles.forEach((p) => {
+    const a = p.life/p.maxLife;
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r*a, 0, Math.PI*2);
+    ctx.fillStyle = p.color; ctx.fill(); ctx.restore();
+  });
+
+  bullets.forEach((b) => {
+    ctx.save(); ctx.shadowBlur = 10; ctx.shadowColor = b.color;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI*2);
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = b.color; ctx.lineWidth = 1.5;
+    ctx.fill(); ctx.stroke(); ctx.restore();
+  });
+
+  const todos = [];
+  if (me) todos.push(me);
+  todos.push(...Object.values(remotePlayers));
+
+  todos.forEach((p) => {
+    if (!p.alive) return;
+    drawPlane(ctx, p);
+    ctx.save();
+    ctx.font = 'bold 11px Courier New'; ctx.textAlign = 'center'; ctx.fillStyle = p.color;
+    ctx.fillText(p.name, p.x, p.y - 32);
+    const bw = 36, bh = 4;
+    const hp = Math.max(0, 1 - ((p.damage||0)/DAMAGE_TO_DIE));
+    ctx.fillStyle = '#333'; ctx.fillRect(p.x-bw/2, p.y-26, bw, bh);
+    ctx.fillStyle = hp>0.5?'#44ff88':hp>0.25?'#ffcc44':'#ff4444';
+    ctx.fillRect(p.x-bw/2, p.y-26, bw*hp, bh);
+    ctx.restore();
+  });
+}
+
+function atualizarHUD() {
+  if (me) {
+    const hearts = '❤'.repeat(Math.max(0,me.lives)) + '🖤'.repeat(Math.max(0, LIVES-me.lives));
+    document.getElementById('minhaVida').innerHTML = '<span style="color:'+me.color+'">'+me.name+'</span> ' + hearts;
+  }
+  const todos = [];
+  if (me) todos.push(me);
+  todos.push(...Object.values(remotePlayers));
+  const ordenado = todos.slice().sort((a,b) => (b.kills||0)-(a.kills||0));
+  document.getElementById('scoreRows').innerHTML = ordenado.map((p,i) => `
+    <div class="score-row">
+      <div class="score-name" style="color:${p.color}">${i===0?'👑':i===1?'🥈':i===2?'🥉':'  '} ${p.name}</div>
+      <div class="score-stats"><span>Kills: ${p.kills||0}</span><span>Mortes: ${p.deaths||0}</span></div>
+    </div>`).join('');
+}
+</script>
+</body>
+</html>

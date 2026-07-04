@@ -1,0 +1,12 @@
+{
+  "name": "dogfight-servidor",
+  "version": "1.0.0",
+  "description": "Servidor de retransmissao (relay) para o Dogfight Online multiplayer",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.16.0"
+  }
+}

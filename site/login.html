@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal Gamer - Login</title>
+    <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+
+    <div class="login-container">
+        <h2>Área do Jogador</h2>
+
+        <form id="meuFormulario">
+            <div class="form-group">
+                <label for="usuario">Usuário / ID:</label>
+                <input type="text" id="usuario" placeholder="Digite seu usuário" required autocomplete="off">
+            </div>
+
+            <div class="form-group">
+                <label for="senha">Senha de Acesso:</label>
+                <input type="password" id="senha" placeholder="Digite sua senha" required>
+            </div>
+
+            <button type="submit">Iniciar Jogo</button>
+        </form>
+    </div>
+
+    <script src="banco.js"></script>
+    <script>
+        document.getElementById('meuFormulario').addEventListener('submit', function(event) {
+            event.preventDefault();
+
+            const usuarioDigitado = document.getElementById('usuario').value.replace(/\s+/g, '');
+            const senhaDigitada = document.getElementById('senha').value.replace(/\s+/g, '');
+
+            if (verificarCredenciais(usuarioDigitado, senhaDigitada)) {
+                alert("🎮 Login realizado com sucesso!");
+                localStorage.setItem('usuarioLogado', usuarioDigitado.toLowerCase());
+                window.location.href = "painel.html";
+            } else {
+                alert("❌ Acesso negado!\n\nUsuário ou senha incorretos.");
+            }
+        });
+    </script>
+
+</body>
+</html>
